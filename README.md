@@ -5,16 +5,17 @@
   <img src="docs/images/header-light.webp" alt="Hemma. Make Home Assistant feel like home. A native dashboard for your desktop, tablet and phone." />
 </picture>
 
-[![Version](https://img.shields.io/github/v/release/willsanderson/Hemma?style=flat-square&label=version&color=E07A4E&labelColor=2A2420)](https://github.com/willsanderson/Hemma/releases/latest)
+[![Version](https://img.shields.io/badge/version-3.0.0-E07A4E?style=flat-square&labelColor=2A2420)](custom_components/hemma/manifest.json)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.9%2B-E07A4E?style=flat-square&labelColor=2A2420&logo=homeassistant&logoColor=white)](https://www.home-assistant.io)
-[![Marketplace](https://img.shields.io/badge/Marketplace-Hemma-E07A4E?style=flat-square&labelColor=2A2420)](https://my.home-assistant.io/redirect/hacs_repository/?owner=willsanderson&repository=Hemma&category=integration)
+[![HACS](https://img.shields.io/badge/HACS-Custom%20Integration-E07A4E?style=flat-square&labelColor=2A2420)](hacs.json)
 
-<a href="#make-it-yours">Make it yours</a>&emsp;<a href="#install">Install</a>&emsp;<a href="#set-up">Set up</a>&emsp;<a href="#using-it">Using it</a>&emsp;<a href="CHANGELOG.md">Changelog</a>
+<a href="#features">Features</a>&emsp;<a href="#install-through-hacs">Install</a>&emsp;<a href="#migrating-from-upstream-hemma">Migration</a>&emsp;<a href="#editing-your-dashboard">Editing</a>&emsp;<a href="#backup-history-and-restoration">Backup</a>&emsp;<a href="#troubleshooting">Troubleshooting</a>&emsp;<a href="docs/UPSTREAM_DIFFERENCES.md">Upstream Differences</a>
 
 </div>
 
 <br/>
-Install Hemma and it builds a dashboard from the rooms and devices you already have in Home Assistant. Every room gets its own page, along with climate, lights, people, media, security and energy.
+
+Hemma 3.0 is a **purely native Home Assistant dashboard integration** with a single authoritative configuration store, a flexible responsive grid, editable sections, dedicated three-button cover controls, native built-in and custom status badges, lazy-loaded camera management, and an integrated live editor — all inside a single `/hemma` panel with zero generated Lovelace dashboards.
 
 <p align="center">
   <picture>
@@ -23,22 +24,24 @@ Install Hemma and it builds a dashboard from the rooms and devices you already h
   </picture>
 </p>
 
-## Home
+<a id="features"></a>
+## Features
 
-Home opens with a greeting and badges for what matters right now: the temperature, the lights that are on, who's home, what's playing, the locks and your power use.
-
-**Focus** gives that view the whole screen, over a photo of your room. **Overview** puts every room on one page, in sections. Use one on the desktop and the other on the tablet.
+### Home, Focus & Overview
+Home opens with a configurable hero header (greeting or custom title, weather, date, and clock) and live status badges. Choose **Focus** for a full-screen room backdrop with a bottom rail, or **Overview** for multi-section grid layouts — independently configurable for desktop and tablet.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/home-dark.webp" />
-    <img src="docs/images/home-light.webp" alt="Home on a desktop in the evening, in Focus and in Overview, both over a photo of the house." />
+    <img src="docs/images/home-light.webp" alt="Home on a desktop in Focus and Overview layouts." />
   </picture>
 </p>
 
-## Glass and Minimal
-
-Two looks for the same home. **Glass** lays frosted tiles over your room photo. **Minimal** is calm and flat, with lighter tiles. Both follow light and dark mode on their own.
+### Glass, Minimal & Synchronized Appearance
+Switch between **Glass** and **Minimal** looks with **Auto**, **Light**, or **Dark** themes. Every appearance setting in Dashboard Settings updates live in preview and persists natively:
+- Accent colours (plus **Match Artwork**), sidebar colours, sidebar icon colours, and global icon tints.
+- Room photographs (day & night variants uploaded directly in Settings), solid colours, and eight gradients including **Dynamic** (tracks the sun).
+- Card surface backgrounds, card opacity/transparency (`0–100%`), border radius (`0–32 px`), typography (`Inter`, `Hanken Grotesk`, `System`, and `0.85×–1.25×` font scale), spacing (`Compact`, `Normal`, `Relaxed`), mobile appearance overrides, and **Performance Mode** (disables heavy `backdrop-filter` blurs on low-power wall tablets).
 
 <p align="center">
   <picture>
@@ -47,192 +50,143 @@ Two looks for the same home. **Glass** lays frosted tiles over your room photo. 
   </picture>
 </p>
 
-## Backgrounds
+### Built-in & Custom Status Badges
+- **Built-in badges:** Climate (with optional inline temp/humidity/AQI split and °C/°F unit setting), Lights (with full nested group expansion), People (single or multiple persons), Media (strictly room-scoped on room pages), Security (configured locks, doors, windows, alarms, and cameras), Energy (live power with daily cost fallback and configurable thresholds), and Covers (open/opening count).
+  - Independent visibility toggles and ordering globally and per room — disabling any badge removes it immediately.
+- **Custom status badges:** Render any Home Assistant entity alongside built-in badges with live state updates (no polling):
+  - Supports numeric sensors (network speeds, energy kWh, power W, battery %, temperature, humidity), text sensors, binary sensors (localized by `device_class`), and unavailable/unknown states.
+  - Custom name, Hemma or MDI icon, colour, unit override, decimal precision (`0–4`), ordering, room scoping, optional countdown `time_entity`, per-state overrides, conditional visibility (`always`, `when_available`, `when_state`, `when_not_state`, `when_above`, `when_below`), and configurable tap actions (`more-info`, `toggle`, `navigate`, `call-service`, or `none`).
 
-A photo of your room, a color, or one of eight gradients. **Dynamic** shifts with the sun, from a soft dawn to deep blue at night. **Match Artwork** takes on the colors of what's playing.
+### Dedicated Three-Button Cover Cards
+Native control cards built specifically for `cover.*` entities and cover groups (`garage`, `gate`, `shutter`, `blind`, `curtain`, `window`, `awning`, `shade`, `door`, `damper`):
+- Distinct, touch-friendly (`>= 44 px`) **Open**, **Stop**, and **Close** buttons wired directly to Home Assistant's `cover.open_cover`, `cover.stop_cover`, and `cover.close_cover` services.
+- Respects each entity's `supported_features` bitmask and disables unsupported or unavailable controls automatically — physical state is never fabricated.
+- Displays live `open`, `closed`, `opening`, `closing`, `unavailable`, and `current_position` percentage.
+- Optional **position slider**, **tilt controls**, and **confirmation prompt before opening** security-sensitive covers (such as garage doors or yard gates).
+- Four layout variants selectable independently of entity type: **Compact**, **Standard**, **Expanded**, and **Full-Width** (ideal for garage doors and gates on phones).
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/gradients-dark.webp" />
-    <img src="docs/images/gradients-light.webp" alt="Three iPhones showing the Dynamic background in the morning, at midday and at night." />
-  </picture>
-</p>
+### Flexible Responsive Grid & Arbitrary Card Sizing
+Cards are no longer locked to fixed Small/Large sizes:
+- Configure independent grid density (`columns`, `row_height`, and `gap`) for **Mobile** (default `4` cols), **Tablet** (default `8` cols), and **Desktop** (default `12` cols).
+- Assign any card arbitrary `col_span × row_span` dimensions (e.g., `1×1`, `2×1`, `2×2`, `3×2`, `4×1`, `4×2`, `6×3`, **Full Width**, or custom numeric spans) independently per breakpoint — e.g. 4 columns on desktop and full width on mobile.
+- Small (`2×1`) and Large (`4×2`) remain available as quick presets.
+- Dense placement prevents horizontal overflow, overlaps, and clipped controls across arbitrary viewport sizes and orientations while respecting mobile safe areas.
 
-## Popups
+### Editable Sections & Custom Headings
+- Rename, reorder, hide, or configure **every section** — including built-in sections (**Favourites**, **Cameras**, **Scenes**, **Now Playing**, **Rooms**) and **custom sections** — without modifying underlying Home Assistant areas, devices, or entities.
+- Create custom sections (e.g., *"Entrance & Garage"*) mixing full-width cover cards, cameras, and sensor tiles in the same grid.
+- Configure section descriptions, icons, heading visibility (hide headings completely), heading alignment (`left`, `center`, `right`), collapsible sections with default expanded/collapsed state (remembered per user), full-width layout, and section-specific grid density per breakpoint.
 
-Tap a tile and its popup grows out of it, built around the one control you came for. Lights, climate, fans, media with a TV remote, locks, curtains, cameras, plants and more.
+### Native Camera Management
+- Control camera selection, ordering, hidden cameras, custom names, layout (`strip`, `grid`, `cards`), aspect ratio (`16:9`, `4:3`, `1:1`, `auto`), live vs. snapshot display mode, refresh interval, sub-stream preview mapping (`preview_from`), and doorbell alerts.
+- Place individual camera cards inside any custom section and resize them to arbitrary spans or full mobile width.
+- **Lazy loading & stream suspension:** `IntersectionObserver` and Page Visibility automatically pause snapshot timers and detach live streams when cameras scroll offscreen or the dashboard tab becomes inactive, capping concurrent live streams to keep mobile memory low.
+
+### Popups, Now Playing, Screensavers & Standby
+All native Hemma popups (lights, climate, fans, media, locks, covers, vacuums, cameras, plants with optional HA AI Task, energy, network, servers, batteries, updates), Now Playing, tablet Screensavers, and landscape phone Standby remain fully supported.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/popups-dark.webp" />
-    <img src="docs/images/popups-light.webp" alt="Four Hemma popups on iPhone: a lamp's brightness and colors, a TV show on the Apple TV, a thermostat cooling and the bedroom curtains." />
+    <img src="docs/images/popups-light.webp" alt="Hemma device popups on mobile." />
   </picture>
 </p>
 
-## Status
+---
 
-Your server, network, energy and batteries share one layout: the numbers, one live chart and a short list.
+<a id="install-through-hacs"></a>
+## Install Through HACS
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/status-dark.webp" />
-    <img src="docs/images/status-light.webp" alt="Four status popups on iPhone: Unraid, Network, Energy and Batteries." />
-  </picture>
-</p>
+1. Open **HACS** (or **Settings > Marketplace** in Home Assistant 2026.11+).
+2. Open the menu (**⋮**) → **Custom repositories**.
+3. Add this repository URL with category **Integration**.
+4. Download **Hemma** and restart Home Assistant.
+5. Go to **Settings > Devices & services > Add integration > Hemma**.
+6. Open **Home** (`/hemma`) in your sidebar.
 
-<a id="make-it-yours"></a>
-## Make it yours
+**Requirements:**
+- **Home Assistant 2026.9** or newer.
+- **No third-party frontend cards required** — Hemma does not require `button-card`, `card-mod`, `layout-card`, or `kiosk-mode`.
+- Optionally enable the Hemma HA-wide theme by adding `frontend: themes: !include_dir_merge_named themes` to `configuration.yaml` and toggling **Use Hemma theme everywhere** in Dashboard Settings.
 
-Rearrange, resize and add tiles right on the dashboard. **Dashboard Settings** opens beside a live preview, so you see every change on desktop, tablet and phone, by day and by night, before you keep it.
+---
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/editor-dark.webp" />
-    <img src="docs/images/editor-light.webp" alt="Dashboard Settings beside a live preview of Hemma on a laptop." />
-  </picture>
-</p>
+<a id="migrating-from-upstream-hemma"></a>
+## Migrating from Upstream Hemma (v2.x → v3.0)
 
-- **Every save keeps a version,** so you can go back to an earlier layout.
-- **Choose what a tap does** for each tile: Normal, Ask First, or View Only for a tablet you hand to a guest.
+Upgrading an existing Hemma installation is automatic, idempotent, and crash-safe:
 
-## Screensavers
+1. Update the integration and restart Home Assistant.
+2. On startup, Hemma detects your existing legacy stores (`.storage/hemma.native`, `.storage/hemma.home`, `.storage/hemma.native_history`) and any Hemma-managed desktop/mobile storage dashboards.
+3. **Atomic pre-migration backup:** Before changing anything, Hemma writes a complete JSON backup of all legacy sources to `<config>/hemma_backups/pre-migration-v3-<timestamp>.json`.
+4. **Lossless conversion to v3:** All rooms, tiles, positions, Small/Large sizes, favourites, built-in badge visibility/entities, custom status badges, camera settings, backgrounds, room photos, appearance settings, scenes, screensavers, and per-entity tap preferences are migrated into `.storage/hemma.config` (`version: 3`).
+5. **Verified cleanup:** Only after `.storage/hemma.config` is atomically written and verified readable does Hemma remove obsolete Hemma-generated storage dashboards, obsolete legacy script resources, and the retired `/hemma-studio` sidebar entry.
+6. **Safety guarantees:**
+   - Unrelated Home Assistant dashboards (including all YAML dashboards), helpers, and frontend resources are **never** modified or deleted.
+   - If Home Assistant restarts or fails mid-migration, the migration ledger (`.storage/hemma.migration`) resumes safely from the untouched backup on the next boot.
 
-For a tablet on the wall or on a stand. A clock, the weather, your calendar, what's playing and what's new, in a bold color, your dashboard's gradient, or the colors of the music.
+---
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/screensavers-dark.webp" />
-    <img src="docs/images/screensavers-light.webp" alt="Nine Hemma screensavers on iPads." />
-  </picture>
-</p>
+<a id="editing-your-dashboard"></a>
+## Editing Your Dashboard
 
-## Standby
+All configuration happens directly inside `/hemma` via four clear modes (admin-only; non-admin users can browse, control devices, and save personal preferences like collapsed sections):
 
-Turn your phone on its side and it becomes a bedside clock. Swipe between six screens, or let Now Playing take over when the music starts. At night, **Night Mode** turns everything a soft red.
+1. **Edit View** (**`•••` → Edit View**):
+   - Drag and drop cards within or across sections with visible grid guides.
+   - Drag horizontal, vertical, or corner resize handles with grid snapping (or use keyboard Arrow / Shift+Arrow keys).
+   - Switch between **Desktop**, **Tablet**, and **Mobile** breakpoints with live preview sizing to configure responsive overrides independently.
+   - Add sections, add cards, undo/redo (`Ctrl/Cmd+Z` / `Ctrl/Cmd+Shift+Z`), see unsaved change counts, **Cancel** to discard changes cleanly, or **Save** atomically.
+2. **Dashboard Settings** (**`•••` → Dashboard Settings**):
+   - Configure **Appearance** (live preview + day/night room photo uploads), **Badges** (built-in + Custom Status Badge builder), **Cameras**, **Grid & Layout** density, **Rooms** (including HA area auto-discovery), **General** (header, weather, time, navigation, notifications, scenes, screensavers, AI task), and **History & Backup**.
+3. **Card Settings** (click a card's settings button in Edit View):
+   - Choose entity, card type (including 3-button Cover and Camera cards), name, icon, responsive spans per breakpoint, Full Width toggle, presets, tap action, and type-specific options (such as Cover layout variant, position slider, tilt controls, and confirm-before-open).
+4. **Section Settings** (click a section's settings button in Edit View):
+   - Rename section headings, add descriptions or icons, hide headings completely, change alignment, enable collapsible state, toggle full width, override grid columns per breakpoint, reorder, or delete custom sections.
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/standby-dark.webp" />
-    <img src="docs/images/standby-light.webp" alt="Six phone screensavers in landscape: Clock and Weather, Clock and Calendar, Analog, Digital, Now Playing and Recently Added." />
-  </picture>
-</p>
+Changes saved by one admin automatically broadcast to all other open Hemma clients over WebSocket (`hemma/config/subscribe`). Concurrent edits to unrelated sections merge automatically; conflicting edits to the same path surface an explicit conflict dialog so unrelated changes are never silently overwritten.
 
-<a id="install"></a>
-## Install
+---
 
-[![Open in the Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=willsanderson&repository=Hemma&category=integration)
+<a id="backup-history-and-restoration"></a>
+## Backup, History and Restoration
 
-Open the link above, or add `https://github.com/willsanderson/Hemma` as a custom repository under **Settings > Marketplace** (called HACS before Home Assistant 2026.11). Download **Hemma**, then restart Home Assistant. Nothing else is needed: Hemma doesn’t need button-card, card-mod or UI eXtension.
+- **Automatic Version History:** Every save records a snapshot in `.storage/hemma.history` (up to 40 unpinned snapshots plus unlimited pinned snapshots).
+- **Restore, Rename & Pin:** Open **Dashboard Settings → History & Backup** to pin important milestones, rename versions, or restore any previous configuration (your current configuration is backed up automatically before restoring).
+- **Export & Import JSON:** Download a portable JSON backup (`hemma_export: 3`) or import a saved JSON configuration directly from **History & Backup**.
+- **Pre-Migration Backups:** Upgrades from Hemma 2.x are preserved on disk under `<config>/hemma_backups/pre-migration-v3-*.json`.
 
-You need **Home Assistant 2026.9** or newer.
+---
 
-### Optional: the Hemma theme
+## Troubleshooting
 
-Hemma works with any theme. For the best experience, use the Hemma theme as well, so the rest of Home Assistant matches your dashboard. Hemma keeps it up to date in `themes/hemma/`. To turn it on, make sure your `configuration.yaml` loads themes, restart, then switch on **Use Hemma theme everywhere** in Dashboard Settings:
+- **Changes don't appear after upgrading:** Hard-refresh the browser (`Ctrl/Cmd+Shift+R`) or clear the Home Assistant Companion App frontend cache so the v3 `/hemma` module loads cleanly.
+- **Migration backup or diagnostics:** Download Diagnostics from **Settings > Devices & services > Hemma > Download diagnostics** to inspect the v3 store summary, revision, and migration status (`hemma/migration/status`) with entity IDs automatically redacted.
+- **Save conflict error:** If another admin edited the same setting concurrently, Hemma displays the conflicting paths rather than overwriting their change. Reload the latest version or force-save intentionally.
+- **Custom badge shows `Unavailable`:** Check that the configured entity exists in Home Assistant and is not `unavailable`/`unknown`; you can also set its conditional visibility to **When available** to hide offline sensors automatically.
+- **Cover button disabled:** Hemma inspects the cover entity's `supported_features` bitmask. If **Stop** or the **position slider** is disabled, the underlying Home Assistant integration does not advertise `STOP` (`8`) or `SET_POSITION` (`4`) support for that cover.
+- **Camera stream pauses offscreen:** Expected behavior — `CameraStreamManager` suspends offscreen and background-tab streams to protect mobile battery and memory, resuming immediately when scrolled back into view.
 
-```yaml
-frontend:
-  themes: !include_dir_merge_named themes
-```
+## Known Limitations
 
-For a glass sidebar and glass details dialogs to match, also install **[UI eXtension](https://github.com/Lint-Free-Technology/uix)**. Both are optional.
+- **Live Home Assistant runtime required for full end-to-end device control:** Automated tests verify all backend stores, migrations, WebSocket handlers, frontend modules, DOM rendering, and the 15-step workflow against realistic Home Assistant fixtures; live physical device round-trips depend on each user's Home Assistant hardware integrations.
+- **Third-party Lovelace custom cards:** Because Hemma 3.0 no longer generates or hosts Lovelace views, legacy Lovelace YAML templates (`button-card`, `layout-card`, `card-mod` per-card hacks) are retired in favour of native Hemma cards and sections.
+- **Concurrent live camera stream cap:** By default, at most 2 simultaneous live `<ha-camera-stream>` views run at once in a grid (additional visible cameras fall back to refreshed snapshots until promoted).
 
-<a id="set-up"></a>
-## Set up
+## Upstream Architectural Differences
 
-1. **Add the integration** under **Settings > Devices & services > Add integration > Hemma**.
-2. **Open Home** in the sidebar. The first time an admin opens it, Hemma builds your home from your Home Assistant areas: each area becomes a room, with its devices in it.
-3. **Make it yours.** Choose **Edit View** to arrange tiles, or **Dashboard Settings** to pick a style, photos and colors with a live preview. Both are in the **...** menu.
+This repository is maintained as a consolidated native-only fork of [willsanderson/Hemma](https://github.com/willsanderson/Hemma). See **[docs/UPSTREAM_DIFFERENCES.md](docs/UPSTREAM_DIFFERENCES.md)** for a complete architectural diff and merge-resolution guide.
 
-Hemma creates its own helpers and registers its resources. Nothing is written to `configuration.yaml`, and updates reach your dashboard on their own.
+## Languages
 
-<a id="using-it"></a>
-## Using it
+Hemma includes translations for English, German, French, Swedish, and Simplified Chinese (`custom_components/hemma/translations/dashboard/`). Verify translations with `python3 tools/i18ncheck.py`.
 
-| You | Hemma |
-|:--|:--|
-| Tap a tile | Opens its popup |
-| Tap a badge | Shows that category's tiles from every room |
-| Open the sidebar or the tab bar | Moves between rooms, categories and Home |
-| Open the bell | Shows your notifications: arrivals, doorbells, open doors, low batteries and updates |
-| Tap **...** | Edit View, Dashboard Settings, a screensaver, or back to Home Assistant |
-| Leave a tablet idle | Starts a screensaver |
+## Credits & License
 
-Everyone in your home can use the dashboard. Editing it and changing its settings is for admins.
+- Built on **[Hemma](https://github.com/willsanderson/Hemma)** by [@willsanderson](https://github.com/willsanderson).
+- Original concept and base inspiration from **[Homio](https://github.com/iamtherufus/Homio)** by [@iamtherufus](https://github.com/iamtherufus) and **[Casora](https://github.com/SH1FT-W/casora)** by [@SH1FT-W](https://github.com/SH1FT-W).
+- French translation contributed in [#101](https://github.com/willsanderson/Hemma/issues/101); Simplified Chinese translation contributed in [#112](https://github.com/willsanderson/Hemma/issues/112).
 
-## Your data
-
-- **Everything stays home.** Hemma runs inside Home Assistant, with no account, no analytics and no telemetry.
-- **AI only when you ask.** The plant assessment runs when you tap Check Now, on the AI task you set up in Home Assistant, and stays hidden if you don't have one.
-- **Online only for logos.** Integration logos come from `brands.home-assistant.io`; everything else is served by your own Home Assistant.
-
-<details>
-<summary>Everything Hemma does</summary>
-<br/>
-
-- **Badges** for climate, lights, people, media, security and energy, plus **status badges** for any device, like a washer with 12 min left.
-- **Popups for every tile:** lights, climate, fans and air purifiers, humidifiers, locks, covers, vacuums, media with a TV remote, cameras, energy, network, servers, plants, batteries, updates and Plex.
-- **Now Playing** with artwork, controls and a tint of the artwork's color, and a full-screen player. Understands media players, Plex and Tautulli, Discord, Steam and PlayStation.
-- **Cameras** on Home and on the Security page, with a full-screen live view and today's motion and doorbell events.
-- **Server:** one tile for Unraid, Proxmox, TrueNAS, QNAP, Glances or System Monitor, with live charts, disk temperatures, containers and virtual machines.
-- **Energy** with what's in use, today and this month, usage by device, and Day, Week and Month.
-- **A plant assistant** that checks a plant's last week of readings against its needs and tells you what to do, using Home Assistant's AI Task when you have one set up.
-- **Backgrounds** in your own photos, a color, or eight gradients, with Dynamic to follow the sun and Match Artwork to follow the music.
-- **Screensavers** for tablets and a bedside display for iPhone in landscape, each with a red Night Mode for dark rooms.
-- **Your language.** Hemma comes in English, French, German and Swedish, and follows your Home Assistant language and number formats.
-
-</details>
-
-<details>
-<summary>Upgrading from 2.5</summary>
-<br/>
-
-Update Hemma in the Marketplace, restart Home Assistant, and open **Home** in the sidebar. Hemma moves your setup over on its own: rooms, tiles, photos, style and phone layout.
-
-Your old dashboards are kept, renamed **Home (Old)** and **Home Mobile (Old)**, and hidden from the sidebar. Their links, including the iOS app's default dashboard, now open the new one. To look at an old dashboard anyway, add `?old` to its address. Nothing is deleted.
-
-</details>
-
-<details>
-<summary>Upgrading from 2.3 or earlier</summary>
-<br/>
-
-Update to 2.6 as above. If you copied `packages/hemma_helpers.yaml` for 2.3, Hemma takes those helpers over and you can remove the file and the `packages:` line whenever you like. Keep the `frontend: themes:` line: Home Assistant loads Hemma's theme through it.
-
-Coming from Hemma 2.0 and its YAML dashboards? Open **Dashboard Settings** and choose **Import from YAML**. Hemma reads your rooms, entities and badges, shows you what it found, and builds your new dashboard from them.
-
-</details>
-
-<details>
-<summary>Translating Hemma</summary>
-<br/>
-
-Hemma's text lives in one file per language in `custom_components/hemma/translations/dashboard/`. Copy `en.json` to your language code (like `es.json`) and change only the text on the right. Keep the name on the left, anything in braces like `{n}`, and any `%` signs. Lines starting with `studio.` are Hemma Studio; the rest is the dashboard. Anything you leave out shows in English.
-
-`python3 tools/i18ncheck.py --missing es` lists what a language still needs. To share a translation or improve an existing one, open a pull request with your file.
-
-</details>
-
-<details>
-<summary>Writing your own YAML</summary>
-<br/>
-
-Hemma still builds ordinary Home Assistant dashboards behind the scenes, so custom templates and per-card overrides keep working. See **[docs/ADVANCED.md](docs/ADVANCED.md)** for the folder layout, template variables and the card reference.
-
-</details>
-
-## Credits
-
-- **[Homio](https://github.com/iamtherufus/Homio)** by [@iamtherufus](https://github.com/iamtherufus), the original concept and base implementation.
-- **[@SH1FT-W](https://github.com/SH1FT-W)**, for finding and fixing more of Hemma's rough edges than anyone, and for [Casora](https://github.com/SH1FT-W/casora), whose ideas several 2.4 features build on.
-- The French translation was contributed in [#101](https://github.com/willsanderson/Hemma/issues/101).
-- Built and maintained by [@willsanderson](https://github.com/willsanderson).
-- Developed with [Claude Code](https://claude.com/claude-code). Every feature is my design, every change is tested on real phones, tablets and desktops, and a release ships only after the automated test suite passes.
-
-[GPL-3.0](LICENSE). Versions up to 2.4.1 were released under MIT; see [NOTICE](NOTICE).
-
-#### Enjoying Hemma?
-
-[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/V7V31RK6FB)
+Licensed under **[GPL-3.0](LICENSE)**. Versions up to 2.4.1 were released under MIT; see **[NOTICE](NOTICE)**.
 
 <sub>Hemma is an independent project and is not affiliated with Home Assistant or Nabu Casa.</sub>
