@@ -33,6 +33,7 @@ FONT_CSS = "fonts/hanken-grotesk.css"
 
 NATIVE_URL = "hemma"
 LEGACY_NATIVE_URL = "hemma-native"
+PANEL_TITLE = "Hemma"
 SIDEBAR_TITLE = "Home"
 PANEL_ICON = "mdi:home"
 
