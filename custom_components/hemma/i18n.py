@@ -1,12 +1,8 @@
-"""Compile the translation files into the tables the frontend loads.
+"""Compile the translation files into `scripts/hemma-i18n.js` for the native dashboard.
 
 en.json is the key reference, not a shipped table: every call site carries its
-English default inline so a template painting before the table loads still
-reads correctly. Only the other languages are emitted.
-
-Keys under studio. are Hemma Studio's own text. They go to
-panel/hemma-studio-i18n.json instead, keyed by their English, so dashboards
-never load them.
+English default inline so components painting before the table loads still
+read correctly. Only the other languages are emitted.
 
 No Home Assistant imports: tools/build-i18n.py loads this file directly.
 """
@@ -22,7 +18,6 @@ _LOGGER = logging.getLogger(__name__)
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "translations", "dashboard")
 OUT = os.path.join(HERE, "scripts", "hemma-i18n.js")
-STUDIO_OUT = os.path.join(HERE, "panel", "hemma-studio-i18n.json")
 STUDIO = "studio."
 
 RUNTIME = """// Generated from custom_components/hemma/translations/dashboard/*.json when
@@ -56,8 +51,6 @@ RUNTIME = """// Generated from custom_components/hemma/translations/dashboard/*.
 
   window._hemmaI18NLangs = Object.keys(TABLES);
 
-  // Lovelace appends new resources, so this file may load either side of
-  // hemma-core.js. Kick whichever waiters core has already flushed.
   if (!resolve()) return;
   var w = window._hemmaCoreWaiters || window._hemmaKicked;
   if (!w || typeof window.hemmaKick !== 'function') return;
@@ -79,12 +72,15 @@ def load(strict=True):
             with open(os.path.join(SRC, name), encoding="utf-8") as fh:
                 data = json.load(fh)
             if not isinstance(data, dict):
-                raise ValueError("expected an object of \"key\": \"text\" pairs")
+                raise ValueError('expected an object of "key": "text" pairs')
         except (OSError, ValueError) as err:
             if strict:
                 raise
-            _LOGGER.error("Hemma: skipped translations/dashboard/%s, which is not valid JSON: %s",
-                          name, err)
+            _LOGGER.error(
+                "Hemma: skipped translations/dashboard/%s, which is not valid JSON: %s",
+                name,
+                err,
+            )
             continue
         sources[name[: -len(".json")]] = data
     return english, sources
@@ -92,16 +88,15 @@ def load(strict=True):
 
 def render(english, sources):
     tables = {}
-    studio = {}
     for lang, data in sorted(sources.items()):
-        tables[lang] = {k: v for k, v in sorted(data.items())
-                        if isinstance(v, str) and not k.startswith(STUDIO)}
-        studio[lang] = {english[k]: v for k, v in sorted(data.items())
-                        if isinstance(v, str) and v and k.startswith(STUDIO) and k in english}
+        tables[lang] = {
+            k: v
+            for k, v in sorted(data.items())
+            if isinstance(v, str) and not k.startswith(STUDIO)
+        }
     body = json.dumps(tables, ensure_ascii=False, indent=2, sort_keys=True)
     js = RUNTIME % body
-    studio_json = json.dumps(studio, ensure_ascii=False, indent=1, sort_keys=True) + "\n"
-    return tables, js, studio_json
+    return tables, js
 
 
 def _read(path):
@@ -113,25 +108,24 @@ def _read(path):
 
 
 def write(english, sources):
-    tables, js, studio_json = render(english, sources)
-    for path, text in ((OUT, js), (STUDIO_OUT, studio_json)):
-        if _read(path) != text:
-            with open(path + ".tmp", "w", encoding="utf-8") as fh:
-                fh.write(text)
-            os.replace(path + ".tmp", path)
+    tables, js = render(english, sources)
+    if _read(OUT) != js:
+        with open(OUT + ".tmp", "w", encoding="utf-8") as fh:
+            fh.write(js)
+        os.replace(OUT + ".tmp", OUT)
     return tables
 
 
 def rebuild_if_stale() -> bool:
-    """Rebuild the tables when a translation file changed. Blocking."""
+    """Rebuild the dashboard translation table when a translation file changed. Blocking."""
     try:
         english, sources = load(strict=False)
-        _tables, js, studio_json = render(english, sources)
+        _tables, js = render(english, sources)
     except Exception:
         # A malformed language file must not take the dashboard down with it.
         _LOGGER.exception("Hemma: could not read the translation files")
         return False
-    if _read(OUT) == js and _read(STUDIO_OUT) == studio_json:
+    if _read(OUT) == js:
         return False
     try:
         write(english, sources)

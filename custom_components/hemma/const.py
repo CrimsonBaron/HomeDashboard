@@ -15,18 +15,11 @@ URL_BASE = "/hemma_panel"
 SCRIPTS_URL_BASE = "/hemma_scripts"
 SCRIPTS_DIR = f"custom_components/{DOMAIN}/scripts"
 
-# Order matters: hemma-core defines what the others build on, and hemma-i18n
-# wants to be in place before core flushes its waiter queue.
+# Native scripts only (order matters: i18n -> core -> icons -> cards).
 SHARED_SCRIPTS = (
     "hemma-i18n.js",
     "hemma-core.js",
     "hemma-icons.js",
-    "hemma-redirect.js",
-    "layout-offsets.js",
-    "layout-card-modified.js",
-    "smart-row.js",
-    "swipe-card-patch.js",
-    "filter-overlay.js",
     "hemma-cards.js",
 )
 
@@ -38,11 +31,10 @@ PHOTOS_DIR = "hemma"
 LEGACY_ROOMS_DIR = "www/hemma/rooms"
 FONT_CSS = "fonts/hanken-grotesk.css"
 
-# The panel keeps the url it was given in 2.0.5; only its title changed.
-PANEL_URL = "hemma-studio"
-PANEL_TITLE = "Hemma"
-SIDEBAR_TITLE = "Hemma Studio"
-PANEL_ICON = "mdi:view-dashboard-edit"
+NATIVE_URL = "hemma"
+LEGACY_NATIVE_URL = "hemma-native"
+SIDEBAR_TITLE = "Home"
+PANEL_ICON = "mdi:home"
 
-# Registered at /hemma before the rename, so setup removes the old one.
-LEGACY_PANEL_URL = "hemma"
+# Removed in v3; kept solely so startup cleans up any stale Studio sidebar panel.
+LEGACY_STUDIO_URL = "hemma-studio"

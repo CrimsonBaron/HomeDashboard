@@ -1,9 +1,12 @@
-"""Follow entity ID changes made in Home Assistant into Hemma's dashboards and its own stores."""
+"""Follow entity ID changes made in Home Assistant into Hemma's v3 config and plant AI store."""
 
 from __future__ import annotations
 
-import copy
+import asyncio
+import json
 import logging
+import os
+import time
 from collections import Counter
 from typing import Any
 
@@ -13,29 +16,14 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_call_later
 
 from .const import DOMAIN
-from .home import DATA_KEY as HOME_KEY
-from .native import _load as native_load, _store as native_store
 from .plant_ai import DATA_KEY as PLANT_KEY
-from .template_refresh import (
-    BACKUPS,
-    FILTER_OVERLAY,
-    FINGERPRINT_KEY,
-    NAV,
-    SCENE_KEYS,
-    SCENE_LIST_KEYS,
-    backup,
-    hash_str,
-    run_lock,
-    stable,
-)
+from .store import DATA_KEY as CONFIG_STORE_KEY, HemmaConfigStore
 
 _LOGGER = logging.getLogger(__name__)
 
 DELAY = 2.0
-SKIP_KEYS = frozenset({"service", "perform_action", "action"})
-SKIP_TOP = frozenset({"button_card_templates", FINGERPRINT_KEY})
-MOBILE_SHELL = "hemma_mobile_bg"
-SCENE_ROW = "hemma_scene_row"
+BACKUPS = "hemma_backups"
+SKIP_KEYS = frozenset({"service", "perform_action", "action", "type", "id", "version", "revision", "updated_at", "updated_by"})
 
 
 def compose(mapping: dict[str, str], old: str, new: str) -> dict[str, str]:
@@ -57,7 +45,7 @@ def replace(obj: Any, mapping: dict[str, str], hits: Counter, skip: frozenset = 
             return obj
         fresh = [isinstance(x, str) and x in mapping for x in obj]
         kept = {y for y, f in zip(out, fresh) if not f and isinstance(y, str)}
-        seen: set = set()
+        seen: set[str] = set()
         res = []
         for y, f in zip(out, fresh):
             if f:
@@ -85,135 +73,47 @@ def replace(obj: Any, mapping: dict[str, str], hits: Counter, skip: frozenset = 
     return obj
 
 
-def _carried(tpl: Any, name: str, mapping: dict[str, str], hits: Counter) -> Any:
-    """Only the parts of a Hemma template that Studio writes per dashboard: room routes and scene picks."""
-    t = copy.deepcopy(tpl)
-    before = sum(hits.values())
-
-    def put(o: dict, keys) -> None:
-        for k in keys:
-            if k in o:
-                o[k] = replace(o[k], mapping, hits)
-
-    def walk(o: Any) -> None:
-        if isinstance(o, list):
-            for v in o:
-                walk(v)
-            return
-        if not isinstance(o, dict):
-            return
-        if isinstance(o.get("routes"), list):
-            put(o, ("routes",))
-        if o.get("type") == NAV:
-            put(o, SCENE_KEYS)
-        elif o.get("type") == FILTER_OVERLAY and o.get("room"):
-            put(o, SCENE_LIST_KEYS)
-        for k, v in o.items():
-            if k != "routes":
-                walk(v)
-
-    if name == SCENE_ROW and isinstance(t, dict) and isinstance(t.get("variables"), dict):
-        put(t["variables"], SCENE_KEYS)
-    walk(t)
-    return t if sum(hits.values()) > before else tpl
-
-
-def replace_dashboard(cfg: dict, mapping: dict[str, str], hits: Counter) -> dict:
-    out = replace(cfg, mapping, hits, SKIP_TOP)
-    templates = cfg.get("button_card_templates")
-    if not isinstance(templates, dict):
-        return out
-    prints = cfg.get(FINGERPRINT_KEY)
-    new_prints = dict(prints) if isinstance(prints, dict) else prints
-    new_templates = dict(templates)
-    for name, tpl in templates.items():
-        if isinstance(name, str) and name.startswith("hemma_"):
-            t = _carried(tpl, name, mapping, hits)
-            if t is not tpl and isinstance(new_prints, dict) and new_prints.get(name) == hash_str(stable(tpl)):
-                new_prints[name] = hash_str(stable(t))
-        else:
-            t = replace(tpl, mapping, hits)
-        new_templates[name] = t
-    if all(new_templates[k] is templates[k] for k in templates):
-        return out
-    out = {**out, "button_card_templates": new_templates}
-    if isinstance(new_prints, dict):
-        out[FINGERPRINT_KEY] = new_prints
-    return out
-
-
-def is_hemma_dashboard(cfg: Any) -> bool:
-    if not isinstance(cfg, dict):
-        return False
-    if cfg.get(FINGERPRINT_KEY):
-        return True
-    views = [v for v in cfg.get("views") or [] if isinstance(v, dict)]
-
-    def first(v: dict) -> list:
-        return [c for c in v.get("cards") or [] if isinstance(c, dict)]
-
-    if views and any(c.get("template") == MOBILE_SHELL for c in first(views[0])):
-        return True
-    return any(first(v)[:1] and first(v)[0].get("template") == "hemma_room" for v in views)
+def _backup(config_dir: str, name: str, data: Any, reason: str = "rename") -> None:
+    folder = os.path.join(config_dir, BACKUPS)
+    os.makedirs(folder, exist_ok=True)
+    safe = name.replace("/", "_").replace(".", "_")
+    path = os.path.join(folder, f"{safe}-{reason}-{int(time.time())}.json")
+    tmp = f"{path}.tmp.{os.getpid()}"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(data, fh, ensure_ascii=False, indent=2)
+    os.replace(tmp, path)
 
 
 async def follow_renames(hass: HomeAssistant, mapping: dict[str, str]) -> None:
+    """Propagate renamed entity IDs into Hemma's v3 config store and plant AI store."""
     places: dict[str, list[str]] = {old: [] for old in mapping}
+    lock = hass.data.setdefault(f"{DOMAIN}_renames_lock", asyncio.Lock())
 
     async def keep(name: str, data: Any) -> None:
-        await hass.async_add_executor_job(backup, hass.config.config_dir, name, data, "rename")
+        await hass.async_add_executor_job(_backup, hass.config.config_dir, name, data, "rename")
 
     def tally(name: str, hits: Counter) -> None:
         for old, n in hits.items():
             places.setdefault(old, []).append(f"{name} {n}")
 
-    async with run_lock(hass):
-        boards = getattr(hass.data.get("lovelace"), "dashboards", None) or {}
-        for url_path, board in list(boards.items()):
-            if getattr(board, "mode", None) != "storage":
-                continue
+    async with lock:
+        cfg_store: HemmaConfigStore | None = hass.data.get(CONFIG_STORE_KEY)
+        if cfg_store is not None:
             try:
-                cfg = await board.async_load(False)
+                snap = cfg_store.snapshot()
+                hits: Counter = Counter()
+                nxt = replace(snap, mapping, hits, skip=frozenset({"user_preferences"}))
+                if nxt is not snap:
+                    await keep("hemma.config", snap)
+                    await cfg_store.async_save(
+                        nxt,
+                        note="Follow entity ID renames",
+                        user_id="system",
+                        force=True,
+                    )
+                    tally("Hemma config", hits)
             except Exception:  # noqa: BLE001
-                continue
-            if not is_hemma_dashboard(cfg):
-                continue
-            name = url_path or "lovelace"
-            hits: Counter = Counter()
-            nxt = replace_dashboard(cfg, mapping, hits)
-            if nxt is cfg:
-                continue
-            try:
-                await keep(name, cfg)
-                await board.async_save(nxt)
-            except Exception:  # noqa: BLE001
-                _LOGGER.exception("Hemma: could not move %s to the new entity IDs", name)
-                continue
-            tally(name, hits)
-
-        try:
-            data = await native_load(hass)
-            hits = Counter()
-            layout = replace(data.get("layout"), mapping, hits)
-            if layout is not data.get("layout"):
-                await keep("hemma.native", data)
-                await native_store(hass).async_save({**data, "layout": layout})
-                tally("Home layout", hits)
-        except Exception:  # noqa: BLE001
-            _LOGGER.exception("Hemma: could not move the Home layout to the new entity IDs")
-
-        home = hass.data.get(HOME_KEY)
-        if home is not None:
-            try:
-                hits = Counter()
-                nxt = replace(home.data, mapping, hits)
-                if nxt is not home.data:
-                    await keep("hemma.home", home.snapshot())
-                    home.data = nxt
-                    home._changed()
-                    tally("home settings", hits)
-            except Exception:  # noqa: BLE001
-                _LOGGER.exception("Hemma: could not move the home settings to the new entity IDs")
+                _LOGGER.exception("Hemma: could not update v3 config for renamed entity IDs")
 
         plants = hass.data.get(PLANT_KEY)
         if plants is not None:
@@ -234,7 +134,10 @@ async def follow_renames(hass: HomeAssistant, mapping: dict[str, str]) -> None:
         if places.get(old):
             _LOGGER.info(
                 "Hemma: entity ID %s is now %s; updated %s (previous copies in %s)",
-                old, new, ", ".join(places[old]), BACKUPS,
+                old,
+                new,
+                ", ".join(places[old]),
+                BACKUPS,
             )
         else:
             _LOGGER.debug("Hemma: entity ID %s is now %s; nothing of Hemma's used it", old, new)

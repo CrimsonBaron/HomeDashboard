@@ -21,12 +21,12 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
+from .store import DATA_KEY as CONFIG_STORE_KEY
 
 _LOGGER = logging.getLogger(__name__)
 
 STORE_KEY = f"{DOMAIN}.plant_ai"
 DATA_KEY = f"{DOMAIN}_plant_ai"
-HOME_KEY = f"{DOMAIN}_home"
 COOLDOWN = 60
 TIMEOUT = 180
 DAYS = 7
@@ -281,8 +281,8 @@ def ai_entities(hass: HomeAssistant) -> list[str]:
 
 
 async def _generate(hass: HomeAssistant, payload: dict[str, Any]) -> dict[str, Any]:
-    home = hass.data.get(HOME_KEY)
-    chosen = home.data.get("ai_entity") if home else None
+    cfg_store = hass.data.get(CONFIG_STORE_KEY)
+    chosen = cfg_store.get_ai_entity() if cfg_store is not None else None
     if chosen and hass.states.get(chosen) is None:
         chosen = None
 

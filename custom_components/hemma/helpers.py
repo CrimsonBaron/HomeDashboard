@@ -1,4 +1,4 @@
-"""Hemma's helpers, the smart light toggle and the restart buttons, with nothing to add to configuration.yaml."""
+"""Hemma's native helpers, smart light toggle, and restart buttons."""
 
 from __future__ import annotations
 
@@ -30,12 +30,7 @@ SPEC = os.path.join(os.path.dirname(__file__), "helpers.yaml")
 
 
 def _collection(hass: HomeAssistant, domain: str):
-    """The storage collection behind Settings > Helpers for one helper type, or None.
-
-    Home Assistant has no public API for creating UI helpers, so this reaches the
-    collection through the websocket command the helper dialog itself uses (the
-    approach Casora takes). Any change in that layout lands in the fallback below.
-    """
+    """The storage collection behind Settings > Helpers for one helper type, or None."""
     try:
         handler = hass.data["websocket_api"][f"{domain}/create"][0]
         return inspect.unwrap(handler).__self__.storage_collection
@@ -44,7 +39,7 @@ def _collection(hass: HomeAssistant, domain: str):
 
 
 def _status(hass: HomeAssistant, domain: str, key: str, coll) -> str:
-    """"ok" when the helper is there, "create" when Hemma can add it, "blocked" when its entity_id is held by something else."""
+    """Return 'ok', 'create', or 'blocked' for a helper entity."""
     if coll is not None and key in (getattr(coll, "data", None) or {}):
         return "ok"
     entity_id = f"{domain}.{key}"
@@ -56,7 +51,6 @@ def _status(hass: HomeAssistant, domain: str, key: str, coll) -> str:
         return "create"
     if ent.disabled_by is not None:
         return "ok"
-    # A 2.3 package removed from YAML leaves this entry behind; a UI helper with the same id takes it over.
     if ent.platform == domain and ent.unique_id == key and not ent.config_entry_id:
         return "create"
     return "blocked"
@@ -79,7 +73,9 @@ async def _add_options(coll, key: str, want: list) -> bool:
     add = [o for o in want if o not in have]
     if not add:
         return False
-    await coll.async_update_item(key, {**{k: v for k, v in item.items() if k != "id"}, "options": have + add})
+    await coll.async_update_item(
+        key, {**{k: v for k, v in item.items() if k != "id"}, "options": have + add}
+    )
     return True
 
 
@@ -100,7 +96,6 @@ async def _ensure_locked(hass: HomeAssistant, dry_run: bool) -> dict:
             entity_id = f"{domain}.{key}"
             status = _status(hass, domain, key, coll)
             if status == "ok":
-                # A dropdown made by an older Hemma gets the options added since; a YAML one is the user's to edit.
                 if domain == "input_select" and coll is not None:
                     item = (getattr(coll, "data", None) or {}).get(key) or {}
                     if item and [o for o in conf.get("options") or [] if o not in (item.get("options") or [])]:
@@ -121,7 +116,6 @@ async def _ensure_locked(hass: HomeAssistant, dry_run: bool) -> dict:
                 continue
             conf = _conf(domain, conf)
             try:
-                # The entity_id comes from the name, so create under the key and then give it its readable name.
                 item = await coll.async_create_item({**conf, "name": key})
                 await coll.async_update_item(item["id"], {**conf, "name": conf.get("name", key)})
                 created.append(entity_id)
@@ -136,8 +130,11 @@ async def _ensure_locked(hass: HomeAssistant, dry_run: bool) -> dict:
         _LOGGER.info("Hemma: added new options to %s", ", ".join(updated))
     if failed:
         ir.async_create_issue(
-            hass, DOMAIN, "helpers_missing",
-            is_fixable=False, severity=ir.IssueSeverity.WARNING,
+            hass,
+            DOMAIN,
+            "helpers_missing",
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
             translation_key="helpers_missing",
             translation_placeholders={"helpers": ", ".join(failed)},
         )
@@ -154,40 +151,17 @@ async def _smart_toggle(call: ServiceCall) -> None:
     st = hass.states.get(eid)
     if st is not None and st.state == "on":
         members = st.attributes.get("entity_id") or [eid]
-        await hass.services.async_call("scene", "create", {"scene_id": scene_id, "snapshot_entities": list(members)}, blocking=True)
+        await hass.services.async_call(
+            "scene", "create", {"scene_id": scene_id, "snapshot_entities": list(members)}, blocking=True
+        )
         try:
             await hass.services.async_call("light", "turn_off", {"entity_id": eid}, blocking=True)
-        except Exception:  # noqa: BLE001 - as the script's continue_on_error
+        except Exception:  # noqa: BLE001
             _LOGGER.exception("Hemma: could not turn off %s", eid)
     elif hass.states.get("scene." + scene_id) is not None:
         await hass.services.async_call("scene", "turn_on", {"entity_id": "scene." + scene_id}, blocking=True)
     else:
         await hass.services.async_call("light", "turn_on", {"entity_id": eid}, blocking=True)
-
-
-@websocket_api.websocket_command({
-    vol.Required("type"): "hemma/helpers/select_options",
-    vol.Required("entity_id"): str,
-    vol.Required("options"): [str],
-})
-@websocket_api.require_admin
-@websocket_api.async_response
-async def _ws_select_options(hass: HomeAssistant, connection, msg: dict) -> None:
-    """Keep a Hemma dropdown's options through a restart: stored for a UI helper, set for the session otherwise."""
-    eid, options = msg["entity_id"], msg["options"]
-    key = eid.partition(".")[2]
-    coll = _collection(hass, "input_select") if eid.startswith("input_select.hemma_") else None
-    item = (getattr(coll, "data", None) or {}).get(key) if coll else None
-    stored = False
-    if item:
-        try:
-            await coll.async_update_item(key, {**{k: v for k, v in item.items() if k != "id"}, "options": options})
-            stored = True
-        except Exception:  # noqa: BLE001
-            _LOGGER.exception("Hemma: could not store the options of %s", eid)
-    if not stored:
-        await hass.services.async_call("input_select", "set_options", {"entity_id": eid, "options": options}, blocking=True)
-    connection.send_result(msg["id"], {"stored": stored})
 
 
 @websocket_api.websocket_command({vol.Required("type"): "hemma/setup/check"})
@@ -216,9 +190,13 @@ async def _ws_setup_repair(hass: HomeAssistant, connection, msg: dict) -> None:
 
 async def async_setup_helpers(hass: HomeAssistant, entry: ConfigEntry) -> None:
     if not hass.services.has_service(DOMAIN, "light_smart_toggle"):
-        hass.services.async_register(DOMAIN, "light_smart_toggle", _smart_toggle, vol.Schema({vol.Required("light_entity"): str}))
+        hass.services.async_register(
+            DOMAIN,
+            "light_smart_toggle",
+            _smart_toggle,
+            vol.Schema({vol.Required("light_entity"): str}),
+        )
     if not hass.data.get(f"{DOMAIN}_helpers_ws"):
-        websocket_api.async_register_command(hass, _ws_select_options)
         websocket_api.async_register_command(hass, _ws_setup_check)
         websocket_api.async_register_command(hass, _ws_setup_repair)
         hass.data[f"{DOMAIN}_helpers_ws"] = True

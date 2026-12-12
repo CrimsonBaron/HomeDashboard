@@ -3784,8 +3784,6 @@
 
   window._hemmaI18NLangs = Object.keys(TABLES);
 
-  // Lovelace appends new resources, so this file may load either side of
-  // hemma-core.js. Kick whichever waiters core has already flushed.
   if (!resolve()) return;
   var w = window._hemmaCoreWaiters || window._hemmaKicked;
   if (!w || typeof window.hemmaKick !== 'function') return;
