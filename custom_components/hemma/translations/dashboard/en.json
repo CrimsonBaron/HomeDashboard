@@ -1932,5 +1932,14 @@
   "studio.mock_song_title": "Song Title",
   "studio.mock_artist": "Artist",
   "studio.mock_sunny": "Sunny",
-  "studio.mock_high_low": "H:{high}° L:{low}°"
+  "studio.mock_high_low": "H:{high}° L:{low}°",
+  "native.new_section": "New Section",
+  "native.remove_card_msg": "This card will be removed from the section.",
+  "native.saved": "Saved",
+  "native.delete_section_q": "Delete Section?",
+  "native.delete_section_msg": "This section and its cards will be removed.",
+  "native.heading_hidden": "Heading hidden",
+  "native.untitled_section": "Untitled section",
+  "native.add_section": "Add Section",
+  "cover.confirm_title": "Confirm Action"
 }
