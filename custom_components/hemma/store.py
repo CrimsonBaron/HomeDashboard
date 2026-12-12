@@ -80,8 +80,8 @@ VALID_BACKDROPS = frozenset({"photo", "palette", "color", "gradient", "solid", "
 VALID_TEXT_COLORS = frozenset({"auto", "light", "dark", "white", "black"})
 VALID_SPACING = frozenset({"compact", "normal", "relaxed"})
 VALID_PERFORMANCE = frozenset({"auto", "full", "reduced"})
-VALID_HOME_LAYOUT = frozenset({"rooms", "favorites", "combined", "overview"})
-VALID_TILE_WIDTH = frozenset({"auto", "compact", "normal", "wide"})
+VALID_HOME_LAYOUT = frozenset({"rooms", "favorites", "combined", "overview", "focus"})
+VALID_TILE_WIDTH = frozenset({"auto", "compact", "normal", "standard", "wide", "xwide"})
 VALID_NAV_STYLES = frozenset({"sidebar", "tabs", "minimal", "auto"})
 VALID_CAMERA_ASPECT = frozenset({"16:9", "4:3", "1:1", "auto", "16/9", "4/3"})
 VALID_CAMERA_DISPLAY = frozenset({"live", "auto", "snapshot", "stream"})
@@ -89,6 +89,11 @@ VALID_CAMERA_LAYOUT = frozenset({"grid", "row", "featured", "auto"})
 VALID_BADGE_VISIBILITY = frozenset(
     {
         "always",
+        "when_available",
+        "when_state",
+        "when_not_state",
+        "when_above",
+        "when_below",
         "when_active",
         "when_on",
         "when_off",
@@ -1258,7 +1263,7 @@ class HemmaConfigStore:
             return saved, int(saved["revision"])
 
     async def async_set_user_pref(self, user_id: str, prefs: dict[str, Any]) -> dict[str, Any]:
-        """Update per-user preferences without requiring admin or polluting history."""
+        """Update per-user preferences without requiring admin, bumping global revision, or polluting history."""
         if not user_id:
             raise ConfigValidationError(["user_id is required"])
         async with self._lock:
@@ -1268,13 +1273,17 @@ class HemmaConfigStore:
             cur.update(copy.deepcopy(prefs))
             up[user_id] = cur
             nxt["user_preferences"] = up
-            saved = await self._commit_locked(
-                nxt,
-                note="",
-                user_id=user_id,
-                record_history=False,
-            )
-            return saved["user_preferences"][user_id]
+            normalized = apply_defaults(nxt)
+            normalized["version"] = SCHEMA_VERSION
+            normalized["revision"] = self.revision
+            errors = validate_config(normalized)
+            if errors:
+                raise ConfigValidationError(errors)
+            self._config = normalized
+            self._persisted = True
+            await self._store.async_save(self._config)
+            self._notify()
+            return copy.deepcopy(self._config["user_preferences"][user_id])
 
     async def async_set_status_badge(self, badge: dict[str, Any], user_id: str = "") -> dict[str, Any]:
         """Upsert a custom status badge into `badges.custom`."""

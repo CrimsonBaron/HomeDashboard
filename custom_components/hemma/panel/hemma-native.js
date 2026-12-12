@@ -446,10 +446,16 @@ export class HemmaNativePanel extends BaseElement {
       this._resizeObserver.observe(this);
     }
 
-    this._camManager = new CameraStreamManager({
-      maxLiveStreams: 2,
-      hass: this._hass,
-    });
+    if (!this._camManager) {
+      this._camManager = new CameraStreamManager({
+        maxLiveStreams: 2,
+        hass: this._hass,
+      });
+    }
+    if (this._root && this._store.activeConfig) {
+      const content = this._root.querySelector(".hn-content");
+      if (content) this._camManager.attach(content, this._hass);
+    }
 
     this._clockTimer = setInterval(() => this._patchHeroHeader(), 30000);
     this._resetIdleTimer();
@@ -1097,8 +1103,10 @@ export class HemmaNativePanel extends BaseElement {
   _renderNowPlayingSection(config, room) {
     const states = (this._hass && this._hass.states) || {};
     let ids = [];
-    if (room && room.now_playing && Array.isArray(room.now_playing.entities)) {
-      ids = room.now_playing.entities;
+    if (room && room.now_playing) {
+      const rp = Array.isArray(room.now_playing.players) ? room.now_playing.players : [];
+      const re = Array.isArray(room.now_playing.entities) ? room.now_playing.entities : [];
+      ids = [...new Set([...rp, ...re])];
     } else if (!room) {
       const mCfg = config.badges && config.badges.builtin && config.badges.builtin.media;
       ids = (mCfg && Array.isArray(mCfg.players) && mCfg.players.length)
@@ -1273,6 +1281,11 @@ export class HemmaNativePanel extends BaseElement {
     tileEl.classList.toggle("is-unavailable", info.unavailable);
     const stEl = tileEl.querySelector(".hn-tile-state");
     if (stEl && stEl.textContent !== info.text) stEl.textContent = info.text;
+    const iconEl = tileEl.querySelector(".hn-tile-ico ha-icon");
+    if (iconEl) {
+      const nextIcon = defaultTileIcon(card, st);
+      if (iconEl.getAttribute("icon") !== nextIcon) iconEl.setAttribute("icon", nextIcon);
+    }
   }
 
   // ---- Interactive Controllers ----
@@ -1313,8 +1326,13 @@ export class HemmaNativePanel extends BaseElement {
       },
       getCardSpan: (cardId, bp) => {
         const card = this._cardsById.get(cardId);
-        const gridCfg = resolveGridConfig(config, null, bp);
-        return card ? resolveCardSpan(card, gridCfg.columns, bp) : null;
+        if (!card) return null;
+        const secs = roomId
+          ? ((config.rooms || []).find((r) => r && r.id === roomId)?.sections || [])
+          : (config.views?.home?.sections || []);
+        const sec = secs.find((s) => s && (s.cards || []).some((c) => c && c.id === cardId)) || null;
+        const gridCfg = resolveGridConfig(config, sec, bp);
+        return resolveCardSpan(card, gridCfg.columns, bp);
       },
       onResizeCommit: (cardId, bp, colSpan, rowSpan, meta) => {
         this._store.updateDraft((d) => {
@@ -1324,7 +1342,9 @@ export class HemmaNativePanel extends BaseElement {
           for (const sec of secs) {
             const idx = (sec.cards || []).findIndex((c) => c && c.id === cardId);
             if (idx !== -1) {
-              sec.cards[idx] = resizeCardSpan(sec.cards[idx], bp, colSpan, rowSpan, false, meta.gridCols);
+              const prevFull = Boolean(sec.cards[idx]?.layout?.[bp]?.full_width);
+              const keepFull = prevFull && colSpan === meta.gridCols;
+              sec.cards[idx] = resizeCardSpan(sec.cards[idx], bp, colSpan, rowSpan, keepFull, meta.gridCols);
               break;
             }
           }

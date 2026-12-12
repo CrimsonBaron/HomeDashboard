@@ -59,6 +59,7 @@ export const BG_COLORS = Object.freeze({
 export const FONT_STACKS = Object.freeze({
   default: '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, system-ui, sans-serif',
   hanken: '"Hanken Grotesk", -apple-system, BlinkMacSystemFont, system-ui, sans-serif',
+  "hanken-grotesk": '"Hanken Grotesk", -apple-system, BlinkMacSystemFont, system-ui, sans-serif',
   inter: '"Inter", -apple-system, BlinkMacSystemFont, system-ui, sans-serif',
   system: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
 });
@@ -179,8 +180,8 @@ function resolveDarkMode(themeMode, explicitIsDark, hass) {
 
 function resolvePerformanceMode(perfSetting) {
   const mode = String(perfSetting || "auto").toLowerCase();
-  if (mode === "on" || mode === "true" || perfSetting === true) return true;
-  if (mode === "off" || mode === "false" || perfSetting === false) return false;
+  if (mode === "on" || mode === "true" || mode === "reduced" || perfSetting === true) return true;
+  if (mode === "off" || mode === "false" || mode === "full" || perfSetting === false) return false;
   // "auto": enable performance mode on reduced-motion preference or low-core hardware
   if (typeof globalThis !== "undefined") {
     try {
@@ -325,15 +326,23 @@ export function resolveAppearance(config, viewport = "desktop", isDark = null, h
     1,
     style === "glass" ? (dark ? 0.18 : 0.56) : (dark ? 0.68 : 0.64)
   );
-  const borderRadius = clamp(mob.border_radius ?? a.border_radius, 0, 40, 20);
+  const borderRadius = clamp(mob.border_radius ?? a.border_radius, 0, 64, 18);
   const spacingKey = String(mob.spacing ?? a.spacing ?? "normal").toLowerCase();
   const spacing = SPACING_PRESETS[spacingKey] || SPACING_PRESETS.normal;
 
   // Backdrop (works in BOTH glass and minimal modes, with phone override!)
   const rawBackdrop = isMobile && a.backdrop_phone ? a.backdrop_phone : (a.backdrop || "photo");
-  const backdrop = ["photo", "gradient", "color"].includes(String(rawBackdrop).toLowerCase())
-    ? String(rawBackdrop).toLowerCase()
-    : "photo";
+  const rawBdLower = String(rawBackdrop).toLowerCase();
+  const backdrop =
+    rawBdLower === "palette" || rawBdLower === "gradient"
+      ? "gradient"
+      : rawBdLower === "solid" || rawBdLower === "color"
+        ? "color"
+        : rawBdLower === "none"
+          ? "none"
+          : rawBdLower === "photo"
+            ? "photo"
+            : "photo";
 
   // Ink / text color (honors text_color_glass, text_color_minimal, AND text_color_minimal_phone!)
   let inkWhite;
@@ -359,7 +368,7 @@ export function resolveAppearance(config, viewport = "desktop", isDark = null, h
 
   const fontKey = String(a.font || "default").toLowerCase();
   const fontStack = FONT_STACKS[fontKey] || FONT_STACKS.default;
-  const fontScale = clamp(a.font_scale, 0.75, 1.4, 1);
+  const fontScale = clamp(a.font_scale, 0.5, 2.0, 1);
 
   const perfMode = resolvePerformanceMode(a.performance);
   const cardBg = computeCardBackground(a.card_background, style, dark, cardOpacity);
@@ -382,7 +391,8 @@ export function resolveAppearance(config, viewport = "desktop", isDark = null, h
         : "rgba(28, 28, 30, 0.88)";
 
   const homeLayoutRaw = isTablet && a.home_layout_tablet ? a.home_layout_tablet : (a.home_layout || "overview");
-  const homeLayout = String(homeLayoutRaw).toLowerCase() === "focus" ? "focus" : "overview";
+  const homeLayoutLower = String(homeLayoutRaw).toLowerCase();
+  const homeLayout = homeLayoutLower === "focus" || homeLayoutLower === "rooms" ? "focus" : "overview";
   const tileWidthRaw = String(a.tile_width || "standard").toLowerCase();
   const tileWidth = ["wide", "xwide"].includes(tileWidthRaw) ? tileWidthRaw : "standard";
 
@@ -587,7 +597,7 @@ function formatDateFromConfig(dateStyle, locale, now) {
   let opts;
   if (style === "short") {
     opts = { weekday: "short", month: "short", day: "numeric" };
-  } else if (style === "long") {
+  } else if (style === "long" || style === "full") {
     opts = { weekday: "long", month: "long", day: "numeric" };
   } else {
     opts = { weekday: "long", month: "short", day: "numeric" };
@@ -674,7 +684,12 @@ export function formatHeroHeader(config, hass, room = null, now = new Date()) {
     } catch (_) {}
   }
 
-  const condSetting = String(g.conditions || "icon").toLowerCase();
+  const condSetting =
+    g.conditions === true
+      ? "icon"
+      : g.conditions === false
+        ? "none"
+        : String(g.conditions || "icon").toLowerCase();
   const showConditionIcon = condSetting === "icon" || condSetting === "both";
   const showConditionText = condSetting === "text" || condSetting === "both";
 

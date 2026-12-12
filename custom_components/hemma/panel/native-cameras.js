@@ -30,7 +30,8 @@ function normalizeAspect(val) {
 }
 
 function normalizeDisplayMode(val) {
-  return String(val || "snapshot").trim().toLowerCase() === "live" ? "live" : "snapshot";
+  const s = String(val || "snapshot").trim().toLowerCase();
+  return s === "live" || s === "stream" ? "live" : "snapshot";
 }
 
 function normalizeRefresh(val, fallback = 10) {
@@ -158,9 +159,12 @@ export function resolveCameras(config, hass, cardOptions = null) {
     const stateObj = states[entityId] || null;
     if (!stateObj && !(opts && opts.includeMissing)) continue;
 
+    const globalPreviewStr =
+      typeof camCfg.preview_from === "string" && camCfg.preview_from.trim() ? camCfg.preview_from.trim() : "";
     const rawPreview =
       (opts && typeof opts.preview_from === "string" && opts.preview_from.trim()) ||
-      (previewMap[entityId] ? String(previewMap[entityId]).trim() : "");
+      (previewMap[entityId] ? String(previewMap[entityId]).trim() : "") ||
+      (globalPreviewStr && states[globalPreviewStr] ? globalPreviewStr : "");
     const previewEntity = rawPreview && states[rawPreview] ? rawPreview : entityId;
 
     const aspectRatio = normalizeAspect((opts && opts.aspect_ratio) || defaultAspect);

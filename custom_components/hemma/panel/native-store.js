@@ -733,13 +733,13 @@ export class HemmaStore {
     return Array.isArray(res && res.items) ? res.items : [];
   }
 
-  async getHistory(id) {
-    const res = await this._callWS({ type: "hemma/config/history/get", id: String(id) });
+  async getHistory(entryId) {
+    const res = await this._callWS({ type: "hemma/config/history/get", entry_id: String(entryId) });
     return (res && res.item) || null;
   }
 
-  async restoreHistory(id) {
-    const res = await this._callWS({ type: "hemma/config/history/restore", id: String(id) });
+  async restoreHistory(entryId) {
+    const res = await this._callWS({ type: "hemma/config/history/restore", entry_id: String(entryId) });
     if (res && res.config) {
       this._editing = false;
       this._draft = null;
@@ -751,8 +751,8 @@ export class HemmaStore {
     return res;
   }
 
-  async updateHistory(id, opts = {}) {
-    const payload = { type: "hemma/config/history/update", id: String(id) };
+  async updateHistory(entryId, opts = {}) {
+    const payload = { type: "hemma/config/history/update", entry_id: String(entryId) };
     if (opts.name !== undefined) payload.name = opts.name;
     if (opts.pinned !== undefined) payload.pinned = !!opts.pinned;
     if (opts.delete !== undefined) payload.delete = !!opts.delete;
@@ -921,11 +921,16 @@ export class EntityWatcher {
         addWithMembers(cfg.quality_sensor, t);
         addWithMembers(cfg.power_entity, t);
         addWithMembers(cfg.cost_today, t);
+        addWithMembers(cfg.cost_month, t);
+        addWithMembers(cfg.usage_today, t);
+        addWithMembers(cfg.usage_month, t);
         addWithMembers(cfg.energy_entity, t);
         addWithMembers(cfg.alarm_entity, t);
-        for (const listKey of ["entities", "temp_sensors", "climate_entities", "locks", "cameras", "door_sensors", "alarms"]) {
+        for (const listKey of ["entities", "players", "temp_sensors", "climate_entities", "locks", "cameras", "door_sensors", "alarms"]) {
           if (Array.isArray(cfg[listKey])) {
             for (const eid of cfg[listKey]) addWithMembers(eid, t);
+          } else if (listKey === "door_sensors" && cfg[listKey] && typeof cfg[listKey] === "object") {
+            for (const eid of Object.values(cfg[listKey])) addWithMembers(eid, t);
           }
         }
       }
@@ -944,8 +949,10 @@ export class EntityWatcher {
     if (room) {
       collectBadgeCfg(room.badges);
       addWithMembers(room.motion_entity, `room:${room.id}`);
-      if (room.now_playing && Array.isArray(room.now_playing.entities)) {
-        for (const eid of room.now_playing.entities) addWithMembers(eid, "badge:media");
+      if (room.now_playing) {
+        for (const eid of [...(Array.isArray(room.now_playing.players) ? room.now_playing.players : []), ...(Array.isArray(room.now_playing.entities) ? room.now_playing.entities : [])]) {
+          addWithMembers(eid, "badge:media");
+        }
       }
     }
 

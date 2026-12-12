@@ -596,11 +596,14 @@ function evaluatePeopleBadge(cfg, states) {
 }
 
 function evaluateMediaBadge(cfg, states, room) {
-  let ids = asArray(cfg.entities);
+  let ids = [...asArray(cfg.players), ...asArray(cfg.entities)];
   if (room) {
     // Room view MUST stay strictly room-scoped — never overwritten by global home NP
     if (ids.length === 0 && room.now_playing) {
-      ids = asArray(room.now_playing.entities || room.now_playing.entity);
+      ids = [
+        ...asArray(room.now_playing.players),
+        ...asArray(room.now_playing.entities || room.now_playing.entity),
+      ];
     }
     if (ids.length === 0) {
       ids = collectRoomCardEntities(room, ["media_player"]);
@@ -648,11 +651,15 @@ function evaluateMediaBadge(cfg, states, room) {
 }
 
 function evaluateSecurityBadge(cfg, states, room) {
+  const doorSensors =
+    cfg.door_sensors && typeof cfg.door_sensors === "object" && !Array.isArray(cfg.door_sensors)
+      ? asArray(Object.values(cfg.door_sensors))
+      : asArray(cfg.door_sensors);
   const configuredIds = [
     ...asArray(cfg.locks),
     ...asArray(cfg.entities),
     ...asArray(cfg.cameras),
-    ...asArray(cfg.door_sensors),
+    ...doorSensors,
     ...asArray(cfg.alarms),
     ...(typeof cfg.alarm_entity === "string" && cfg.alarm_entity.trim() ? [cfg.alarm_entity.trim()] : []),
   ];
@@ -754,7 +761,11 @@ function formatPowerWatts(watts) {
 function evaluateEnergyBadge(cfg, states) {
   const powerId = typeof cfg.power_entity === "string" && cfg.power_entity.trim() ? cfg.power_entity.trim() : null;
   const costId = typeof cfg.cost_today === "string" && cfg.cost_today.trim() ? cfg.cost_today.trim() : null;
-  const energyId = typeof cfg.energy_entity === "string" && cfg.energy_entity.trim() ? cfg.energy_entity.trim() : null;
+  const energyRaw =
+    (typeof cfg.energy_entity === "string" && cfg.energy_entity.trim()) ||
+    (typeof cfg.usage_today === "string" && cfg.usage_today.trim()) ||
+    "";
+  const energyId = energyRaw || null;
 
   const tracked = [powerId, costId, energyId].filter(Boolean);
 
@@ -988,16 +999,28 @@ export function checkBadgeCondition(badge, stateObj) {
 
   if (stateOverride && stateOverride.show === false) return false;
 
-  const vis = String(badge.visibility || badge.condition || "always").toLowerCase();
-  const targetVal = badge.visibility_value ?? badge.condition_value ?? badge.state_value;
+  const visObj = badge.visibility && typeof badge.visibility === "object" ? badge.visibility : null;
+  const vis = String((visObj ? visObj.mode : badge.visibility) || badge.condition || "always").toLowerCase();
+  const targetVal = (visObj ? visObj.value : undefined) ?? badge.visibility_value ?? badge.condition_value ?? badge.state_value;
 
+  if (vis === "never") return false;
   if (vis === "always" || !vis) return true;
 
   if (vis === "when_available") {
     return isAvailableState(stateObj);
   }
 
-  if (vis === "when_state") {
+  if (vis === "when_on" || vis === "when_active") {
+    if (!isAvailableState(stateObj)) return false;
+    return ["on", "open", "opening", "playing", "heating", "cooling", "home", "active", "true"].includes(rawState.toLowerCase());
+  }
+
+  if (vis === "when_off") {
+    if (!isAvailableState(stateObj)) return false;
+    return ["off", "closed", "idle", "standby", "away", "false"].includes(rawState.toLowerCase());
+  }
+
+  if (vis === "when_state" || vis === "equals") {
     if (!stateObj) return false;
     const targets = Array.isArray(targetVal)
       ? targetVal.map((v) => String(v).trim().toLowerCase())
@@ -1005,7 +1028,7 @@ export function checkBadgeCondition(badge, stateObj) {
     return targets.includes(rawState.toLowerCase());
   }
 
-  if (vis === "when_not_state") {
+  if (vis === "when_not_state" || vis === "not_equals") {
     if (!stateObj) return false;
     const targets = Array.isArray(targetVal)
       ? targetVal.map((v) => String(v).trim().toLowerCase())
@@ -1013,14 +1036,14 @@ export function checkBadgeCondition(badge, stateObj) {
     return !targets.includes(rawState.toLowerCase());
   }
 
-  if (vis === "when_above") {
+  if (vis === "when_above" || vis === "above") {
     if (!isAvailableState(stateObj)) return false;
     const num = parseNumeric(stateObj.state);
     const thresh = Number(targetVal);
     return Number.isFinite(num) && Number.isFinite(thresh) && num > thresh;
   }
 
-  if (vis === "when_below") {
+  if (vis === "when_below" || vis === "below") {
     if (!isAvailableState(stateObj)) return false;
     const num = parseNumeric(stateObj.state);
     const thresh = Number(targetVal);
@@ -1137,7 +1160,7 @@ export function formatCustomBadgeValue(badge, stateObj, hass = null) {
   if (Number.isFinite(num)) {
     let formattedNum;
     if (badge.precision !== undefined && badge.precision !== null && badge.precision !== "") {
-      const prec = Math.max(0, Math.min(4, Math.floor(Number(badge.precision))));
+      const prec = Math.max(0, Math.min(6, Math.floor(Number(badge.precision))));
       formattedNum = num.toFixed(prec);
     } else {
       formattedNum = rawState;

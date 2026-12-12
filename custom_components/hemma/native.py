@@ -229,12 +229,12 @@ async def _ws_history_list(hass: HomeAssistant, connection: Any, msg: dict[str, 
 
 
 @websocket_api.websocket_command(
-    {vol.Required("type"): "hemma/config/history/get", vol.Required("id"): str}
+    {vol.Required("type"): "hemma/config/history/get", vol.Required("entry_id"): str}
 )
 @websocket_api.require_admin
 @websocket_api.async_response
 async def _ws_history_get(hass: HomeAssistant, connection: Any, msg: dict[str, Any]) -> None:
-    item = await _config_store(hass).async_get_history(msg["id"])
+    item = await _config_store(hass).async_get_history(msg["entry_id"])
     if item is None:
         connection.send_error(msg["id"], "not_found", "No such history entry")
         return
@@ -242,14 +242,14 @@ async def _ws_history_get(hass: HomeAssistant, connection: Any, msg: dict[str, A
 
 
 @websocket_api.websocket_command(
-    {vol.Required("type"): "hemma/config/history/restore", vol.Required("id"): str}
+    {vol.Required("type"): "hemma/config/history/restore", vol.Required("entry_id"): str}
 )
 @websocket_api.require_admin
 @websocket_api.async_response
 async def _ws_history_restore(hass: HomeAssistant, connection: Any, msg: dict[str, Any]) -> None:
     try:
         res = await _config_store(hass).async_restore_history(
-            msg["id"], user_id=_user_label(connection)
+            msg["entry_id"], user_id=_user_label(connection)
         )
     except ConfigValidationError as err:
         _send_validation_error(connection, msg["id"], err)
@@ -264,7 +264,7 @@ async def _ws_history_restore(hass: HomeAssistant, connection: Any, msg: dict[st
 @websocket_api.websocket_command(
     {
         vol.Required("type"): "hemma/config/history/update",
-        vol.Required("id"): str,
+        vol.Required("entry_id"): str,
         vol.Optional("name"): str,
         vol.Optional("pinned"): bool,
         vol.Optional("delete"): bool,
@@ -275,7 +275,7 @@ async def _ws_history_restore(hass: HomeAssistant, connection: Any, msg: dict[st
 async def _ws_history_update(hass: HomeAssistant, connection: Any, msg: dict[str, Any]) -> None:
     delete = bool(msg.get("delete", False))
     brief, found = await _config_store(hass).async_update_history(
-        msg["id"],
+        msg["entry_id"],
         name=msg.get("name") if "name" in msg else None,
         pinned=msg.get("pinned") if "pinned" in msg else None,
         delete=delete,

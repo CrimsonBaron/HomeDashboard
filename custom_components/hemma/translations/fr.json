@@ -10,7 +10,7 @@
       "already_configured": "Hemma est déjà configuré."
     },
     "create_entry": {
-      "default": "Hemma est prêt. [Ouvrir Hemma](/hemma-studio) pour créer votre tableau de bord, ou retrouvez-le à tout moment dans la barre latérale."
+      "default": "Hemma est prêt. [Ouvrir Hemma](/hemma) pour accéder à votre tableau de bord, ou retrouvez-le à tout moment dans la barre latérale."
     }
   },
   "issues": {

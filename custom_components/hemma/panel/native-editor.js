@@ -224,8 +224,7 @@ export function createCustomBadge(partial = {}) {
     unit: partial.unit != null ? String(partial.unit) : "",
     precision: partial.precision === "" || partial.precision == null ? null : Math.max(0, Math.min(4, Math.round(Number(partial.precision)))),
     enabled: partial.enabled !== false,
-    // Keep store.py validation happy: visibility is "always" or null; native-badges.js evaluates `condition`
-    visibility: isAlways ? "always" : null,
+    visibility: cond || "always",
     condition: cond || "always",
     condition_value: partial.condition_value != null ? String(partial.condition_value) : "",
     visibility_value: partial.condition_value != null ? String(partial.condition_value) : "",
@@ -525,7 +524,7 @@ export class HemmaNativeEditor {
     if (!this._store.isEditing) this._store.beginEdit();
     const cfg = this._store.activeConfig;
     const secs = getViewSections(cfg, this._getRoomId());
-    const targetSec = sectionId || (secs.find((s) => s.type === "favorites" || s.type === "custom") || secs[0])?.id || null;
+    const targetSec = sectionId || (secs.find((s) => s.type === "favorites" || s.type === "custom") || secs[0])?.id || "__auto__";
     this._addCardSectionId = targetSec;
     this._entityQuery = "";
     this.renderOverlay();
@@ -638,9 +637,15 @@ export class HemmaNativeEditor {
 
     ev.preventDefault();
     if (ev.shiftKey) {
-      if (this._store.redo()) this.renderToolbar();
+      if (this._store.redo()) {
+        this.renderToolbar();
+        if (this._mode !== "view" && this._mode !== "closed") this.renderOverlay();
+      }
     } else {
-      if (this._store.undo()) this.renderToolbar();
+      if (this._store.undo()) {
+        this.renderToolbar();
+        if (this._mode !== "view" && this._mode !== "closed") this.renderOverlay();
+      }
     }
   }
 
@@ -1184,10 +1189,16 @@ export class HemmaNativeEditor {
               <label class="hed-field"><span>Locks</span><input type="text" data-path="${path}.locks" data-type="csv" value="${esc((bCfg.locks || []).join(", "))}" /></label>
               <label class="hed-field"><span>Security Entities</span><input type="text" data-path="${path}.entities" data-type="csv" value="${esc((bCfg.entities || []).join(", "))}" /></label>
             </div>`;
+        } else if (key === "media") {
+          extras = `
+            <div class="hed-mt">
+              <label class="hed-field"><span>Media Players (comma-separated, blank = auto)</span><input type="text" data-path="${path}.players" data-type="csv" value="${esc((bCfg.players || bCfg.entities || []).join(", "))}" /></label>
+            </div>`;
         } else if (key === "energy") {
           extras = `
             <div class="hed-grid2 hed-mt">
               <label class="hed-field"><span>Power Entity (W/kW)</span><input type="text" data-path="${path}.power_entity" value="${esc(bCfg.power_entity || "")}" /></label>
+              <label class="hed-field"><span>Usage Today Entity (kWh)</span><input type="text" data-path="${path}.usage_today" value="${esc(bCfg.usage_today || "")}" /></label>
               <label class="hed-field"><span>Cost Today Entity</span><input type="text" data-path="${path}.cost_today" value="${esc(bCfg.cost_today || "")}" /></label>
               <label class="hed-field"><span>Normal / Heavy / Extreme W</span>
                 <div class="hed-inline3">
@@ -2290,7 +2301,7 @@ export class HemmaNativeEditor {
         else if (field === "rooms") cb.rooms = parseCsvList(el.value);
         else if (field === "condition") {
           cb.condition = el.value;
-          cb.visibility = el.value === "always" ? "always" : null;
+          cb.visibility = el.value || "always";
         } else if (field === "condition_value") {
           cb.condition_value = el.value;
           cb.visibility_value = el.value;

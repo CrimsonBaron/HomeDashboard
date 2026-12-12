@@ -827,7 +827,7 @@ def _apply_mobile_dashboard(mob: dict[str, Any], cfg: dict[str, Any], rooms_by_i
             nxt = seq[i + 1] if i + 1 < len(seq) else None
             if isinstance(nxt, dict) and nxt.get("type") == "custom:hemma-smart-row" and isinstance(nxt.get("cards"), list):
                 row_cards = [x for x in nxt["cards"] if isinstance(x, dict)]
-                if header_name.lower() == "favorites" and fav_section is not None:
+                if header_name.lower() in ("favorites", "favourites") and fav_section is not None:
                     existing_entities = {cd.get("entity") for cd in fav_section["cards"] if cd.get("entity")}
                     for rc in row_cards:
                         ent = str(rc.get("entity") or "")
