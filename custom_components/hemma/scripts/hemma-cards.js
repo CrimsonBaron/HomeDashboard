@@ -8574,6 +8574,7 @@ ${CLOUD_CSS}    .bg.photo { inset: -120px; background: var(--ph) center / cover 
     };
     let rootEl = null;
     const settings = () => {
+      if (window.__hemmaNativeCameras) return window.__hemmaNativeCameras;
       if (!rootEl || !rootEl.isConnected) rootEl = findRoot();
       const c = rootEl && rootEl.lovelace && rootEl.lovelace.config;
       return (c && c.hemma_cameras) || null;
@@ -8590,8 +8591,9 @@ ${CLOUD_CSS}    .bg.photo { inset: -120px; background: var(--ph) center / cover 
     // Every camera unless the section names its own, minus each device's recording twin, which is a clip, not a camera.
     const list = (hass, S, opts) => {
       const st = (hass && hass.states) || {}, reg = (hass && hass.entities) || {};
-      const own = Array.isArray(S && S.cameras) ? S.cameras.filter((id) => st[id]) : [];
-      let ids = own.length ? own : Object.keys(st).filter((id) => id.startsWith('camera.') && !/record|snapshot/.test(id) && !(reg[id] && (reg[id].hidden || reg[id].hidden_by)));
+      const hid = Array.isArray(S && S.hidden) ? S.hidden : [];
+      const own = Array.isArray(S && S.cameras) ? S.cameras.filter((id) => st[id] && !hid.includes(id)) : [];
+      let ids = own.length ? own : Object.keys(st).filter((id) => id.startsWith('camera.') && !hid.includes(id) && !/record|snapshot/.test(id) && !(reg[id] && (reg[id].hidden || reg[id].hidden_by)));
       const area = opts && opts.area;
       if (area) ids = ids.filter((id) => norm(areaOf(hass, id)) === norm(area));
       return ids;

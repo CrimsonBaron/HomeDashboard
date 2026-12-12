@@ -13,7 +13,7 @@
   };
   var isHemma = function () {
     var h = ha() && ha().hass, s = seg(), pn = h && h.panels && h.panels[s];
-    if (s === 'hemma' || s === 'hemma-studio' || s === 'hemma-native') return true;
+    if (s === 'hemma' || s === 'hemma-native') return true;
     if (!pn || pn.component_name !== 'lovelace') return false;
     var c = config();
     try { var lp = ha().shadowRoot.querySelector('home-assistant-main').shadowRoot.querySelector('ha-panel-lovelace'); if (!lp || !lp.panel || lp.panel.url_path !== s) c = null; } catch (e) { c = null; }
@@ -131,8 +131,8 @@
     if (!h || !h.themes) return;
     var t = (h.themes.themes || {}).Hemma, dark = isDark(h), mine = isHemma(), own = userTheme(h) === 'Hemma';
     dedupe();
-    if (mine && seg() !== 'hemma-studio' && seg() !== 'hemma-native') { var now = Date.now(); clearTimeout(keepT); if (now - keptAt > 3000) { keptAt = now; remember(); } else keepT = setTimeout(function () { keptAt = Date.now(); if (isHemma()) remember(); }, 3000); }
-    else if (own && seg() !== 'hemma-native') recall();
+    if (mine && seg() !== 'hemma' && seg() !== 'hemma-native') { var now = Date.now(); clearTimeout(keepT); if (now - keptAt > 3000) { keptAt = now; remember(); } else keepT = setTimeout(function () { keptAt = Date.now(); if (isHemma()) remember(); }, 3000); }
+    else if (own && seg() !== 'hemma' && seg() !== 'hemma-native') recall();
     quiet(!mine && !own);
     var want = t && mine && !own ? userTheme(h) + '|' + dark : '';
     if (want === applied) return;
